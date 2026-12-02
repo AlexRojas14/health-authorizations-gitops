@@ -1,0 +1,39 @@
+# Common definition of the application. Each environment (overlays/) only changes what differs:
+# namespace, image tags, replicas, dependencies' addresses and how secrets arrive.
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+
+labels:
+  - pairs:
+      app.kubernetes.io/part-of: health-authorizations
+      app.kubernetes.io/managed-by: argocd
+    includeSelectors: false
+
+resources:
+  - serviceaccount.yaml
+  - api.yaml
+  - api-scaling.yaml
+  - migrations-job.yaml
+  - consumer.yaml
+  - network-policies.yaml
+
+# Non-secret settings. The generated name carries a hash of the content, so changing a value
+# rolls the pods automatically (a plain ConfigMap would need a manual restart).
+configMapGenerator:
+  - name: health-authorizations-config
+    literals:
+      - ASPNETCORE_ENVIRONMENT=Production
+      - Database__ApplyMigrationsOnStartup=false
+      - Messaging__Enabled=true
+      - Observability__ConsoleFormat=json
+      - Reliability__RequestTimeoutSeconds=30
+      - Reliability__ShutdownTimeoutSeconds=30
+  - name: health-authorizations-consumer-config
+    literals:
+      - DOTNET_ENVIRONMENT=Production
+
+# Tags are set per environment; the CI pipeline updates them (never "latest").
+images:
+  - name: ghcr.io/alexrojas14/health-authorizations-api
+  - name: ghcr.io/alexrojas14/health-authorizations-migrations
+  - name: ghcr.io/alexrojas14/health-authorizations-events-consumer

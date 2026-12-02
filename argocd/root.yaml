@@ -1,0 +1,25 @@
+# App of apps: the only resource applied by hand (kubectl apply -f argocd/root.yaml).
+# From then on, Argo CD creates and keeps up to date everything under argocd/apps.
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: health-authorizations-root
+  namespace: argocd
+  finalizers:
+    - resources-finalizer.argocd.argoproj.io
+spec:
+  project: default
+  source:
+    repoURL: https://github.com/AlexRojas14/health-authorizations-gitops.git
+    targetRevision: main
+    path: argocd
+    directory:
+      recurse: true
+      exclude: root.yaml
+  destination:
+    server: https://kubernetes.default.svc
+    namespace: argocd
+  syncPolicy:
+    automated:
+      prune: true
+      selfHeal: true

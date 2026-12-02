@@ -1,0 +1,30 @@
+# Dev: every commit to main of this repository is applied automatically (the CI pipeline
+# commits the new image tag), and manual changes in the cluster are reverted (selfHeal).
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: health-authorizations-dev
+  namespace: argocd
+  finalizers:
+    - resources-finalizer.argocd.argoproj.io
+spec:
+  project: health-authorizations
+  source:
+    repoURL: https://github.com/AlexRojas14/health-authorizations-gitops.git
+    targetRevision: main
+    path: apps/health-authorizations/overlays/dev
+  destination:
+    server: https://kubernetes.default.svc
+    namespace: health-authorizations-dev
+  syncPolicy:
+    automated:
+      prune: true
+      selfHeal: true
+    # On the first install the database may still be getting ready: the migrations hook
+    # fails and the sync is retried until it succeeds.
+    retry:
+      limit: 10
+      backoff:
+        duration: 15s
+        factor: 2
+        maxDuration: 5m

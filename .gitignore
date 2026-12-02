@@ -1,0 +1,6 @@
+# Local secrets (scripts/create-dev-secrets.ps1)
+.env
+.env.*
+
+# Output of scripts/validate.ps1
+rendered/

@@ -1,0 +1,101 @@
+# Creates the database and two logins, so that no component of the application uses "sa":
+#   health_migrations  db_owner of the database, used only by the migrations job (DDL).
+#   health_app         reads and writes data, no DDL. UPDATE on the dbo schema covers
+#                      NEXT VALUE FOR on the sequence that numbers the authorizations, even
+#                      though the sequence is created later by the migrations.
+# Idempotent: it runs after every sync and resets the passwords to the ones in the secret.
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: sqlserver-setup
+  annotations:
+    argocd.argoproj.io/hook: PostSync
+    argocd.argoproj.io/hook-delete-policy: BeforeHookCreation
+spec:
+  backoffLimit: 6
+  activeDeadlineSeconds: 600
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/name: sqlserver-setup
+    spec:
+      restartPolicy: OnFailure
+      automountServiceAccountToken: false
+      securityContext:
+        runAsUser: 10001
+        runAsGroup: 10001
+        runAsNonRoot: true
+        seccompProfile:
+          type: RuntimeDefault
+      containers:
+        - name: setup
+          image: mcr.microsoft.com/mssql/server:2022-latest
+          command: ["/bin/bash", "-c"]
+          # sqlcmd reads environment variables as scripting variables: $(AppPassword), etc.
+          args:
+            - |
+              set -euo pipefail
+              until /opt/mssql-tools18/bin/sqlcmd -S sqlserver -U sa -P "$SA_PASSWORD" -C -Q "SELECT 1" -b -o /dev/null; do
+                echo "Waiting for SQL Server..."; sleep 5
+              done
+              /opt/mssql-tools18/bin/sqlcmd -S sqlserver -U sa -P "$SA_PASSWORD" -C -b -i /scripts/setup.sql
+          env:
+            - name: SA_PASSWORD
+              valueFrom: { secretKeyRef: { name: sqlserver-secrets, key: sa-password } }
+            - name: AppPassword
+              valueFrom: { secretKeyRef: { name: sqlserver-secrets, key: app-password } }
+            - name: MigrationsPassword
+              valueFrom: { secretKeyRef: { name: sqlserver-secrets, key: migrations-password } }
+          resources:
+            requests:
+              cpu: 50m
+              memory: 64Mi
+            limits:
+              memory: 256Mi
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop: [ALL]
+          volumeMounts:
+            - name: scripts
+              mountPath: /scripts
+      volumes:
+        - name: scripts
+          configMap:
+            name: sqlserver-setup
+---
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: sqlserver-setup
+data:
+  setup.sql: |
+    IF DB_ID(N'HealthAuthorizations') IS NULL
+        CREATE DATABASE [HealthAuthorizations];
+    GO
+
+    IF SUSER_ID(N'health_migrations') IS NULL
+        CREATE LOGIN [health_migrations] WITH PASSWORD = N'$(MigrationsPassword)', CHECK_POLICY = ON;
+    ELSE
+        ALTER LOGIN [health_migrations] WITH PASSWORD = N'$(MigrationsPassword)';
+
+    IF SUSER_ID(N'health_app') IS NULL
+        CREATE LOGIN [health_app] WITH PASSWORD = N'$(AppPassword)', CHECK_POLICY = ON;
+    ELSE
+        ALTER LOGIN [health_app] WITH PASSWORD = N'$(AppPassword)';
+    GO
+
+    USE [HealthAuthorizations];
+    GO
+
+    IF USER_ID(N'health_migrations') IS NULL
+        CREATE USER [health_migrations] FOR LOGIN [health_migrations];
+    ALTER ROLE db_owner ADD MEMBER [health_migrations];
+
+    IF USER_ID(N'health_app') IS NULL
+        CREATE USER [health_app] FOR LOGIN [health_app];
+    ALTER ROLE db_datareader ADD MEMBER [health_app];
+    ALTER ROLE db_datawriter ADD MEMBER [health_app];
+    GRANT UPDATE ON SCHEMA::dbo TO [health_app];
+    GO

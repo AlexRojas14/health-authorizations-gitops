@@ -1,0 +1,27 @@
+# HTTPS with a certificate issued and renewed by cert-manager. TLS ends at the ingress;
+# traffic inside the cluster stays in the private network, limited by the network policies.
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: health-authorizations-api
+  annotations:
+    cert-manager.io/cluster-issuer: letsencrypt
+    nginx.ingress.kubernetes.io/force-ssl-redirect: "true"
+    # Larger bodies are rejected before reaching the API.
+    nginx.ingress.kubernetes.io/proxy-body-size: 1m
+spec:
+  ingressClassName: nginx
+  tls:
+    - hosts: [api.health-authorizations.example.com]
+      secretName: health-authorizations-api-tls
+  rules:
+    - host: api.health-authorizations.example.com
+      http:
+        paths:
+          - path: /
+            pathType: Prefix
+            backend:
+              service:
+                name: health-authorizations-api
+                port:
+                  name: http

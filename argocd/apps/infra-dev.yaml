@@ -1,0 +1,29 @@
+# Dependencies of the dev environment. Wave -1: created before the application.
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: health-authorizations-infra-dev
+  namespace: argocd
+  annotations:
+    argocd.argoproj.io/sync-wave: "-1"
+  finalizers:
+    - resources-finalizer.argocd.argoproj.io
+spec:
+  project: health-authorizations
+  source:
+    repoURL: https://github.com/AlexRojas14/health-authorizations-gitops.git
+    targetRevision: main
+    path: infrastructure/dev
+  destination:
+    server: https://kubernetes.default.svc
+    namespace: health-authorizations-infra-dev
+  syncPolicy:
+    automated:
+      prune: true
+      selfHeal: true
+    retry:
+      limit: 10
+      backoff:
+        duration: 10s
+        factor: 2
+        maxDuration: 5m

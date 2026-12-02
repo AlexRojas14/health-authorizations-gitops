@@ -1,0 +1,21 @@
+# Dependencies for the dev environment only: SQL Server, RabbitMQ and the Aspire Dashboard
+# running inside the cluster. Production uses managed services instead (Azure SQL, a managed
+# broker and an OpenTelemetry collector), so nothing here is promoted.
+# The secrets "sqlserver-secrets" and "rabbitmq-secrets" are created by
+# scripts/create-dev-secrets.ps1 and are never stored in Git.
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+
+namespace: health-authorizations-infra-dev
+
+labels:
+  - pairs:
+      app.kubernetes.io/part-of: health-authorizations
+      app.kubernetes.io/managed-by: argocd
+
+resources:
+  - namespace.yaml
+  - sqlserver.yaml
+  - sqlserver-setup-job.yaml
+  - rabbitmq.yaml
+  - aspire-dashboard.yaml

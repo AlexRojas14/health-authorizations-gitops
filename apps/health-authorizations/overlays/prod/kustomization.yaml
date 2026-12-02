@@ -1,0 +1,60 @@
+# Production: managed dependencies outside the cluster (Azure SQL, broker, OpenTelemetry
+# collector), secrets from Azure Key Vault through External Secrets, TLS and more capacity.
+# Tags change only through a reviewed pull request (promotion from dev).
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+
+namespace: health-authorizations-prod
+
+resources:
+  - namespace.yaml
+  - ../../base
+  - external-secrets.yaml
+  - ingress.yaml
+
+configMapGenerator:
+  - name: health-authorizations-config
+    behavior: merge
+    literals:
+      - Messaging__RabbitMq__HostName=rabbitmq.messaging.svc.cluster.local
+      - Observability__OtlpEndpoint=http://otel-collector.observability.svc.cluster.local:4317
+  - name: health-authorizations-consumer-config
+    behavior: merge
+    literals:
+      - RabbitMq__HostName=rabbitmq.messaging.svc.cluster.local
+      - OTEL_EXPORTER_OTLP_ENDPOINT=http://otel-collector.observability.svc.cluster.local:4317
+
+patches:
+  - target:
+      kind: HorizontalPodAutoscaler
+      name: health-authorizations-api
+    patch: |
+      - op: replace
+        path: /spec/minReplicas
+        value: 3
+      - op: replace
+        path: /spec/maxReplicas
+        value: 10
+  - target:
+      kind: Deployment
+      name: health-authorizations-api
+    patch: |
+      - op: replace
+        path: /spec/replicas
+        value: 3
+      - op: replace
+        path: /spec/template/spec/containers/0/resources
+        value:
+          requests:
+            cpu: 250m
+            memory: 256Mi
+          limits:
+            memory: 768Mi
+
+images:
+  - name: ghcr.io/alexrojas14/health-authorizations-api
+    newTag: 49ee82d
+  - name: ghcr.io/alexrojas14/health-authorizations-migrations
+    newTag: 49ee82d
+  - name: ghcr.io/alexrojas14/health-authorizations-events-consumer
+    newTag: 49ee82d

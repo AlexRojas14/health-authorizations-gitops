@@ -1,0 +1,93 @@
+# Zero trust inside the cluster: everything is denied, then only the traffic each component
+# needs is allowed. A compromised pod cannot reach other services or exfiltrate data freely.
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: default-deny-all
+  annotations:
+    argocd.argoproj.io/sync-wave: "-2"
+spec:
+  podSelector: {}
+  policyTypes: [Ingress, Egress]
+---
+# Name resolution for every pod.
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: allow-dns
+  annotations:
+    argocd.argoproj.io/sync-wave: "-2"
+spec:
+  podSelector: {}
+  policyTypes: [Egress]
+  egress:
+    - to:
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: kube-system
+          podSelector:
+            matchLabels:
+              k8s-app: kube-dns
+      ports:
+        - { protocol: UDP, port: 53 }
+        - { protocol: TCP, port: 53 }
+---
+# API: receives traffic only from the ingress controller; talks to SQL Server, RabbitMQ and
+# the telemetry collector. Destinations are given by port because in production they are
+# managed services outside the cluster (Azure SQL, broker, collector).
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: health-authorizations-api
+  annotations:
+    argocd.argoproj.io/sync-wave: "-2"
+spec:
+  podSelector:
+    matchLabels:
+      app.kubernetes.io/name: health-authorizations-api
+  policyTypes: [Ingress, Egress]
+  ingress:
+    - from:
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: ingress-nginx
+      ports:
+        - { protocol: TCP, port: 8080 }
+  egress:
+    - ports:
+        - { protocol: TCP, port: 1433 }  # SQL Server
+        - { protocol: TCP, port: 5672 }  # RabbitMQ
+        - { protocol: TCP, port: 4317 }  # OTLP gRPC
+        - { protocol: TCP, port: 18889 } # OTLP on the Aspire Dashboard (dev)
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: health-authorizations-migrations
+  annotations:
+    argocd.argoproj.io/sync-wave: "-2"
+spec:
+  podSelector:
+    matchLabels:
+      app.kubernetes.io/name: health-authorizations-migrations
+  policyTypes: [Egress]
+  egress:
+    - ports:
+        - { protocol: TCP, port: 1433 }
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: health-authorizations-events-consumer
+  annotations:
+    argocd.argoproj.io/sync-wave: "-2"
+spec:
+  podSelector:
+    matchLabels:
+      app.kubernetes.io/name: health-authorizations-events-consumer
+  policyTypes: [Egress]
+  egress:
+    - ports:
+        - { protocol: TCP, port: 5672 }
+        - { protocol: TCP, port: 4317 }
+        - { protocol: TCP, port: 18889 }

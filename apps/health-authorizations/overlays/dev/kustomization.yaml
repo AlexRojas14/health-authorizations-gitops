@@ -1,0 +1,62 @@
+# Development: one replica of each, dependencies inside the cluster (infrastructure/dev),
+# demo users and secrets created by scripts/create-dev-secrets.ps1 (never in Git).
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+
+namespace: health-authorizations-dev
+
+resources:
+  - namespace.yaml
+  - ../../base
+  - ingress.yaml
+
+configMapGenerator:
+  - name: health-authorizations-config
+    behavior: merge
+    literals:
+      - Messaging__RabbitMq__HostName=rabbitmq.health-authorizations-infra-dev.svc.cluster.local
+      - Observability__OtlpEndpoint=http://aspire-dashboard.health-authorizations-infra-dev.svc.cluster.local:18889
+      # Demo users (README of the API). Production uses an identity provider instead.
+      - Authentication__Users__0__UserName=reader
+      - Authentication__Users__0__PasswordHash=AQAAAAIAAYagAAAAELYs3i8WCE8RYvDGXsGCE0Ivd5FEiW8bvkgau1Eiox1VsL7zw814eDO3IxAWCsGI6w==
+      - Authentication__Users__0__Roles__0=Reader
+      - Authentication__Users__1__UserName=operator
+      - Authentication__Users__1__PasswordHash=AQAAAAIAAYagAAAAEP4ya7TRmVjXdreAiNCPEqjWAeDxN+gH7ROMBT8tH8PonXXEClv5uPBXJyaecKaAtg==
+      - Authentication__Users__1__Roles__0=Operator
+      - Authentication__Users__2__UserName=supervisor
+      - Authentication__Users__2__PasswordHash=AQAAAAIAAYagAAAAEBTQMxujwZv+zxfoafehmATgL6sFE4SzAs/R1thQLuIdX6Xuv9M540Ay6oC5jt6DFQ==
+      - Authentication__Users__2__Roles__0=Supervisor
+  - name: health-authorizations-consumer-config
+    behavior: merge
+    literals:
+      - RabbitMq__HostName=rabbitmq.health-authorizations-infra-dev.svc.cluster.local
+      - OTEL_EXPORTER_OTLP_ENDPOINT=http://aspire-dashboard.health-authorizations-infra-dev.svc.cluster.local:18889
+
+patches:
+  # A single replica is enough to develop and demo.
+  - target:
+      kind: HorizontalPodAutoscaler
+      name: health-authorizations-api
+    patch: |
+      - op: replace
+        path: /spec/minReplicas
+        value: 1
+      - op: replace
+        path: /spec/maxReplicas
+        value: 2
+  - target:
+      kind: Deployment
+      name: health-authorizations-api
+    patch: |
+      - op: replace
+        path: /spec/replicas
+        value: 1
+
+# Updated by the CI pipeline after each image published from main.
+images:
+  - name: ghcr.io/alexrojas14/health-authorizations-api
+    newTag: 49ee82d
+  - name: ghcr.io/alexrojas14/health-authorizations-migrations
+    newTag: 49ee82d
+  - name: ghcr.io/alexrojas14/health-authorizations-events-consumer
+    newTag: 49ee82d

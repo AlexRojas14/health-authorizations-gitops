@@ -1,0 +1,22 @@
+# Prod: no automatic sync. A release is a reviewed pull request that changes the tags in
+# overlays/prod; after merging, someone with the "deployer" role presses Sync. Drift is
+# still detected and shown as OutOfSync.
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: health-authorizations-prod
+  namespace: argocd
+  finalizers:
+    - resources-finalizer.argocd.argoproj.io
+spec:
+  project: health-authorizations
+  source:
+    repoURL: https://github.com/AlexRojas14/health-authorizations-gitops.git
+    targetRevision: main
+    path: apps/health-authorizations/overlays/prod
+  destination:
+    server: https://kubernetes.default.svc
+    namespace: health-authorizations-prod
+  syncPolicy:
+    syncOptions:
+      - PruneLast=true

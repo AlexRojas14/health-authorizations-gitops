@@ -1,0 +1,36 @@
+# Limits what the applications of this repository can do in the cluster: only this
+# repository as source, only their own namespaces as destination, and only the
+# cluster-scoped kind they need (Namespace).
+apiVersion: argoproj.io/v1alpha1
+kind: AppProject
+metadata:
+  name: health-authorizations
+  namespace: argocd
+  annotations:
+    argocd.argoproj.io/sync-wave: "-2"
+spec:
+  description: API de autorizaciones de servicios de salud
+  sourceRepos:
+    - https://github.com/AlexRojas14/health-authorizations-gitops.git
+  destinations:
+    - server: https://kubernetes.default.svc
+      namespace: health-authorizations-dev
+    - server: https://kubernetes.default.svc
+      namespace: health-authorizations-infra-dev
+    - server: https://kubernetes.default.svc
+      namespace: health-authorizations-prod
+  clusterResourceWhitelist:
+    - group: ""
+      kind: Namespace
+  namespaceResourceBlacklist:
+    # Quotas and limits belong to the platform team, not to the application.
+    - group: ""
+      kind: ResourceQuota
+    - group: ""
+      kind: LimitRange
+  roles:
+    - name: deployer
+      description: Can sync the applications, cannot change their definition.
+      policies:
+        - p, proj:health-authorizations:deployer, applications, get, health-authorizations/*, allow
+        - p, proj:health-authorizations:deployer, applications, sync, health-authorizations/*, allow

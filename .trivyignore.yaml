@@ -1,0 +1,17 @@
+# Accepted Trivy findings. Each one is limited to the file where it applies and explains why.
+misconfigurations:
+  - id: KSV-0109
+    paths: ["dev.yaml"]
+    statement: >-
+      Demo users of the dev environment. The values are PBKDF2 hashes of passwords that are
+      published in the API README, not secrets. Production uses an identity provider.
+  - id: KSV-0109
+    paths: ["infra-dev.yaml"]
+    statement: >-
+      The setup script only references sqlcmd variables such as $(AppPassword); the values
+      come from a Kubernetes secret at run time.
+  - id: KSV-0014
+    paths: ["infra-dev.yaml"]
+    statement: >-
+      SQL Server and RabbitMQ write configuration and state outside their data volume. They
+      exist only in dev; production uses managed services.
