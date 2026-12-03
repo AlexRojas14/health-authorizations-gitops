@@ -14,7 +14,6 @@ resources:
   - api.yaml
   - api-scaling.yaml
   - migrations-job.yaml
-  - consumer.yaml
   - network-policies.yaml
 
 # Non-secret settings. The generated name carries a hash of the content, so changing a value
@@ -28,12 +27,8 @@ configMapGenerator:
       - Observability__ConsoleFormat=json
       - Reliability__RequestTimeoutSeconds=30
       - Reliability__ShutdownTimeoutSeconds=30
-  - name: health-authorizations-consumer-config
-    literals:
-      - DOTNET_ENVIRONMENT=Production
 
 # Tags are set per environment; the CI pipeline updates them (never "latest").
 images:
   - name: ghcr.io/alexrojas14/health-authorizations-api
   - name: ghcr.io/alexrojas14/health-authorizations-migrations
-  - name: ghcr.io/alexrojas14/health-authorizations-events-consumer

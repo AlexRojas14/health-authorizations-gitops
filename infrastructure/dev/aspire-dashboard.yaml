@@ -1,4 +1,4 @@
-# Logs, traces and metrics of the API and the consumer. No ingress: it shows request data
+# Logs, traces and metrics of the API. No ingress: it shows request data
 # and runs without login, so it is opened only through
 #   kubectl port-forward -n health-authorizations-infra-dev svc/aspire-dashboard 18888
 apiVersion: v1

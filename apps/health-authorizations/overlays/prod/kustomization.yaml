@@ -18,11 +18,6 @@ configMapGenerator:
     literals:
       - Messaging__RabbitMq__HostName=rabbitmq.messaging.svc.cluster.local
       - Observability__OtlpEndpoint=http://otel-collector.observability.svc.cluster.local:4317
-  - name: health-authorizations-consumer-config
-    behavior: merge
-    literals:
-      - RabbitMq__HostName=rabbitmq.messaging.svc.cluster.local
-      - OTEL_EXPORTER_OTLP_ENDPOINT=http://otel-collector.observability.svc.cluster.local:4317
 
 patches:
   - target:
@@ -55,6 +50,4 @@ images:
   - name: ghcr.io/alexrojas14/health-authorizations-api
     newTag: 49ee82d
   - name: ghcr.io/alexrojas14/health-authorizations-migrations
-    newTag: 49ee82d
-  - name: ghcr.io/alexrojas14/health-authorizations-events-consumer
     newTag: 49ee82d

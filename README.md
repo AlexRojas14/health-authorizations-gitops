@@ -16,7 +16,6 @@ apps/health-authorizations/
     api.yaml               Deployment + Service de la API
     api-scaling.yaml       HorizontalPodAutoscaler + PodDisruptionBudget
     migrations-job.yaml    Job de migraciones (hook de Argo CD)
-    consumer.yaml          consumidor de eventos de ejemplo
     network-policies.yaml  denegación por defecto + tráfico permitido
     serviceaccount.yaml    identidad de los pods, sin token de la API de Kubernetes
   overlays/
@@ -56,7 +55,7 @@ Argo CD aplica los recursos por *sync waves* y espera que cada ola esté sana an
 | -3 | Namespace (con Pod Security `restricted`) |
 | -2 | ServiceAccount, NetworkPolicies, ExternalSecrets (prod) |
 | -1 | Job de migraciones, como *hook* `Sync` |
-| 0 | ConfigMaps, API, Service, HPA, PDB, consumidor, Ingress |
+| 0 | ConfigMap, API, Service, HPA, PDB, Ingress |
 
 Si las migraciones fallan, la sincronización se detiene y la versión anterior de la API sigue atendiendo. Las migraciones de EF Core deben ser compatibles hacia atrás (*expand/contract*), porque durante el *rolling update* conviven pods de la versión anterior y de la nueva.
 

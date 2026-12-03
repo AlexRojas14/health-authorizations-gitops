@@ -102,10 +102,6 @@ Set-Secret $appNamespace 'health-authorizations-api-secrets' @{
 Set-Secret $appNamespace 'health-authorizations-migrations-secrets' @{
     'ConnectionStrings__Default' = "$connection;User Id=health_migrations;Password=$($local['SQL_MIGRATIONS_PASSWORD'])"
 }
-Set-Secret $appNamespace 'health-authorizations-consumer-secrets' @{
-    'RabbitMq__UserName' = $rabbitUser
-    'RabbitMq__Password' = $api['RABBITMQ_PASSWORD']
-}
 
 if ($local['GHCR_USER'] -and $local['GHCR_TOKEN']) {
     $yaml = Invoke-Kubectl create secret docker-registry ghcr-pull-secret -n $appNamespace `
